@@ -1,135 +1,150 @@
-#eventboard {
-    position: absolute;
-    top: 60px;
-    right: 60px;
-    background: rgba(30, 15, 0, 0.7);
-    padding: 0;
-    max-width: 400px;
-    z-index: 100;
-    box-shadow: 0 0 20px rgba(255, 90, 0, 0.5);
-    border: 1px solid rgba(255, 100, 0, 0.3);
-    transition: all 0.3s ease;
+/* Haunted Mayhem event tab — reworked main-menu layout.
+   Lives as a third tab inside #left-panel-tabs (NEWS / RANKINGS / HAUNTED MAYHEM).
+   Switching is driven by the `hm-tab-active` class on #left-panel, toggled in
+   eventboard.js. We never edit the base start.css; everything is scoped here. */
+
+/* The base UI adds `panel-empty` to #left-panel (making it transparent) whenever
+   its own tab system thinks nothing is selected — which it does on our HM tab,
+   since it doesn't know about it. That's why the HM content looked like it had
+   no background. While the HM tab is open, restore the panel's normal
+   background / border / shadow so it matches the News & Rankings views. */
+#left-panel.hm-tab-active.panel-empty {
+    background: linear-gradient(to top, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.65) 100%),
+                url('coui://ui/main/game/game_over/img/bground_summary.png') center center no-repeat rgba(0,0,0,0.2) !important;
+    border-color: rgba(255,255,255,0.15) !important;
+    box-shadow: 0px 0px 40px rgba(0,0,0,0.6) !important;
 }
 
-/* Container styling */
-#event-container {
-    max-width: 400px;
-    position: relative;
-    transition: all 0.3s ease;
-}
-
-/* Toggle button styling */
-.collapse-toggle {
-    background: #3a1a00;
-    border-top: 1px solid #ff8800;
-    border-left: 1px solid #ff8800;
-    border-right: 1px solid #ff8800;
-    color: #ffb84d;
-    padding: 5px 15px;
-    cursor: pointer;
-    text-align: center;
-    position: relative;
-    text-transform: uppercase;
-    font-weight: bold;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    text-shadow: 0 0 10px #ff8800;
-}
-
-.collapse-toggle:hover {
-    background: #602800;
-    box-shadow: inset 0 0 10px #ff8800;
-    color: #fff;
-}
-
-.toggle-icon:after {
-    content: '▲';
-    display: inline-block;
-    margin-left: 5px;
-    transition: transform 0.3s ease;
-    color: #ff8800;
-}
-
-.toggle-icon.toggled:after {
-    transform: rotate(180deg);
-}
-
-/* Collapsed state styling */
-.collapsed-view {
-    background: rgba(80, 40, 0, 0.6);
-    border: 1px solid #ff8800;
-    color: #ffb84d;
-    padding: 5px 15px;
-    text-align: center;
-    font-weight: bold;
-    text-shadow: 0 0 10px #ff8800;
-}
-
-.collapsed-countdown {
-    font-size: 18px;
-    letter-spacing: 1px;
-}
-
-/* Hidden class for collapsed content */
-.hidden {
-    display: none !important;
-}
-
-#event-header img {
-    max-width: 100%;
-}
-
-.event-text {
-    padding: 0 20px 20px;
+/* ── Content panel ───────────────────────────────────────────────────────── */
+#hm-event-tab {
+    display: none;            /* shown only while the HM tab is active */
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
     color: #f5d7a1;
 }
 
-.button-set {
-    padding: 0 20px 20px;
+#left-panel.hm-tab-active #hm-event-tab {
+    display: flex;
 }
 
-.button {
+/* While HM is active, hide every other left-panel content surface. */
+#left-panel.hm-tab-active #news,
+#left-panel.hm-tab-active #mini-board,
+#left-panel.hm-tab-active #streams,
+#left-panel.hm-tab-active #videos,
+#left-panel.hm-tab-active #links-panel,
+#left-panel.hm-tab-active #warnings,
+#left-panel.hm-tab-active #events {
+    display: none !important;
+}
+
+/* The base UI keeps NEWS/RANKINGS' Knockout `left-tab-active` class set even
+   while we're on the HM tab. Suppress that highlight so only the HM tab reads
+   as active — without touching any KO observable. */
+#left-panel.hm-tab-active #left-panel-tabs .left-tab.left-tab-active:not(#hm-event-tab-btn) {
+    color: rgba(97, 230, 255, 0.5) !important;
+    background: transparent !important;
+    border-bottom: none !important;
+}
+
+/* The HM tab is a 3rd peer button in the row (same size/padding as NEWS &
+   RANKINGS, inherited from the base .left-tab), but kept in the mod's orange
+   Haunted Mayhem colour rather than the cyan theme.
+
+   Its active highlight is driven by `hm-tab-active` on #left-panel — the same
+   class that shows the content panel — NOT by the base `.left-tab-active` class.
+   That class isn't reliably present on a direct click, which is why the
+   background sometimes failed to appear; keying off `hm-tab-active` (which the
+   mod always sets when the tab is open) makes the highlight consistent whether
+   the tab is opened by default, by a direct click, or after NEWS/RANKINGS. */
+#left-panel-tabs #hm-event-tab-btn {
+    font-size: 13px;
+    line-height: 1.1;                   /* "HAUNTED" / "MAYHEM" stacked on two lines */
+    padding: 12px 0;                    /* trimmed so the two-line tab matches the others' height */
+    color: #fff;                        /* white text when not selected */
+    background: rgba(180, 70, 0, 0.55); /* orange background when not selected */
+}
+#left-panel-tabs #hm-event-tab-btn:hover {
+    color: #fff;
+    background: rgba(204, 85, 0, 0.7);
+}
+#left-panel.hm-tab-active #left-panel-tabs #hm-event-tab-btn {
+    color: #ffb84d !important;
+    background: rgba(80, 40, 0, 0.35) !important;
+    border-bottom: 2px solid #ff8800;
+    text-shadow: 0 0 10px #ff8800;
+}
+
+/* ── Header artwork ──────────────────────────────────────────────────────── */
+.hm-event-header {
+    flex-shrink: 0;
+    text-align: center;
+    background: rgba(30, 15, 0, 0.5);
+    border-bottom: 1px solid rgba(255, 100, 0, 0.3);
+}
+.hm-event-header img { max-width: 100%; display: block; margin: 0 auto; }
+
+/* ── Body text ───────────────────────────────────────────────────────────── */
+.hm-event-body {
+    padding: 14px 16px;
+    color: #f5d7a1;
+}
+.hm-event-body h1 {
+    margin: 0 0 4px;
+    color: #ff9a3c;
+    text-shadow: 0 0 12px #ff4000;
+    font-size: 22px;
+}
+.hm-event-body h3 {
+    margin: 0 0 10px;
+    color: #ffb84d;
+    font-weight: bold;
+    font-size: 15px;
+}
+.hm-event-body p {
+    margin: 0 0 10px;
+    line-height: 1.5;
+    font-size: 13px;
+}
+
+/* ── Buttons ─────────────────────────────────────────────────────────────── */
+.hm-button-set { margin: 14px 0; }
+.hm-button {
+    display: block;
     border: 1px solid #ff8800 !important;
-    border-radius: 4px !important;
-    background: #3a1a00 !important;
-    padding: 10px 20px !important;
+    border-radius: 4px;
+    background: #3a1a00;
+    padding: 10px 16px;
+    margin-bottom: 8px;
     color: #ffb84d !important;
     text-transform: uppercase;
     text-shadow: 0 0 8px #ff8800;
+    text-align: center;
     transition: all .3s ease-in-out;
-    display: block;
-    margin: 0 5px 5px 0;
 }
-
-.button:hover, .button:focus {
-    background: #602800 !important;
+.hm-button:hover, .hm-button:focus {
+    background: #602800;
     box-shadow: inset 0 0 10px #ff8800;
     color: #fff !important;
     text-decoration: none;
 }
 
-.countdown {
-    background: rgba(80, 40, 0, 0.6);
-    padding: 20px;
-    border-top: 1px solid #ff8800;
-}
-
-.datetime-container {
-    display: inline-block;
-    font-size: 26px;
+/* ── Tagline ─────────────────────────────────────────────────────────────── */
+.hm-tagline {
+    text-align: center;
+    font-size: 20px;
     font-weight: bold;
-    margin: 0 5px 5px;
-    color: #ffa733;
-    text-shadow: 0 0 10px #ff6600;
+    color: #ff7518;
+    text-shadow: 0 0 10px #ff4000;
+    padding: 10px 0 4px;
 }
 
-/* Optional flicker animation for extra Halloween atmosphere */
+/* Optional flicker for atmosphere. */
 @keyframes pumpkin-glow {
     0%, 100% { text-shadow: 0 0 6px #ff6600, 0 0 15px #ff8800; }
-    50% { text-shadow: 0 0 12px #ffb84d, 0 0 25px #ff6600; }
+    50%      { text-shadow: 0 0 12px #ffb84d, 0 0 25px #ff6600; }
 }
-
-#eventboard, .button, .collapse-toggle {
-    animation: pumpkin-glow 3s infinite alternate;
-}
+.hm-tagline, .hm-button { animation: pumpkin-glow 3s infinite alternate; }

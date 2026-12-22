@@ -1,105 +1,111 @@
-var eventboard = (function () {
-    var eventboard = {};
+// Haunted Mayhem event panel.
+//
+// On the REWORKED main menu (feature/reworked_main_menu_layout) the left panel
+// is a tabbed area (#left-panel-tabs with NEWS / RANKINGS). This mod injects a
+// third tab — "HAUNTED MAYHEM" — next to them and shows the event content there.
+//
+// All behaviour is self-contained in this client mod: we never edit start.html /
+// start.css and never touch the base UI's Knockout observables. Tab switching is
+// driven purely by toggling a `hm-tab-active` class on #left-panel (see
+// eventboard.css), so the native NEWS/RANKINGS bindings keep owning themselves.
 
-    // Observables for Knockout bindings
-    eventboard.isReady = ko.observable(false);
-    eventboard.localStartTime = ko.observable("Loading start time...");
-    eventboard.countDown = ko.observableArray(["00", "00", "00", "00"]); // ["days", "hours", "minutes", "seconds"]
-    eventboard.isCollapsed = ko.observable(false); // New observable for collapsed state
+(function () {
+    var TAB_ID = "hm-event-tab-btn";
+    var PANEL_ID = "hm-event-tab";
+    var ACTIVE_CLASS = "hm-tab-active";
+    var MENU_ID = "hm";   // identity used in the shared extMenuOpen handshake
 
-    // Target tournament start time (in GMT)
-    const tournamentStartTime = new Date(Date.UTC(2025, 4, 24, 14, 0, 0)); // 24 May 2025, 15:00 GMT
+    // Content shown inside the tab. (Previously container.html, inlined here so
+    // there is no async load race against the tab injection.)
+    var panelHtml =
+        '<div class="hm-event-header">' +
+        '    <img src="coui://ui/mods/eventboard/img/pa-tourney-king-bg.png" />' +
+        '</div>' +
+        '<div class="hm-event-body">' +
+        '    <h1>Haunted Mayhem</h1>' +
+        '    <h3>Welcome to the Haunted Realms!</h3>' +
+        '    <p>Summon your courage (and friends) and join the battle! Command one of 60+ new cursed units and fight beneath the blood moon.</p>' +
+        '    <p>Want to play but don\'t know how or need a teammate? Join the gamemode discord!</p>' +
+        '    <p>Enjoying the gamemode and want to see more units and factions added to it? Donate to the Patreon</p>' +
+        '    <div class="hm-button-set">' +
+        '        <a href="#" onclick="openExternalLink(\'https://miro.com/app/board/uXjVJ77eN2U=/?share_link_id=611103631461\')" class="hm-button">Learn how to play</a>' +
+        '        <a href="#" onclick="openExternalLink(\'https://discord.gg/4f2nqDkQz9\')" class="hm-button">Join the Haunted Discord</a>' +
+        '        <a href="#" onclick="openExternalLink(\'https://www.patreon.com/hauntedmayhem\')" class="hm-button">Support us on Patreon</a>' +
+        '    </div>' +
+        '    <div class="hm-tagline">The Undead Await You!</div>' +
+        '</div>';
 
-    // Helper to pad numbers to two digits
-    function toTwoDigits(num) {
-        return num < 10 ? "0" + num : num;
+    function activate() {
+        var $panel = $("#" + PANEL_ID);
+        if (!$panel.length) return;
+        // Tell any other mod tabs to close, so only one custom tab is open.
+        $(document).trigger("extMenuOpen", [MENU_ID]);
+        $("#left-panel").addClass(ACTIVE_CLASS);
+        $("#" + TAB_ID).addClass("left-tab-active");
     }
 
-    // Function to load HTML template
-    eventboard.loadHtmlTemplate = function(element, url, callback) {
-        element.load(url, function () {
-            eventboard.isReady(true); // Indicate that content is loaded
-            if (callback) callback(); // Run callback if provided
+    function deactivate() {
+        $("#left-panel").removeClass(ACTIVE_CLASS);
+        $("#" + TAB_ID).removeClass("left-tab-active");
+    }
+
+    function build() {
+        var $tabs = $("#left-panel-tabs");
+        var $leftPanel = $("#left-panel");
+
+        // Reworked-layout markers must be present; otherwise this build doesn't
+        // apply (e.g. running on the old floating-panel layout).
+        if (!$tabs.length || !$leftPanel.length) return false;
+
+        // Already injected for this scene instance.
+        if ($("#" + TAB_ID).length) {
+            activate();
+            return true;
+        }
+
+        // 1) Third tab, styled by the base .left-tab rules (auto-splits to 1/3).
+        var $tab = $('<div class="left-tab btn_std_ix" id="' + TAB_ID + '">HAUNTED<br>MAYHEM</div>');
+        $tab.on("click", function () {
+            activate();
         });
-    };
+        $tabs.append($tab);
 
-    // Function to update the countdown
-    var timerInterval;
-    eventboard.updateCountdown = function() {
-        const now = new Date();
-        const timeRemaining = tournamentStartTime - now;
-
-        // If the countdown has reached 0, stop the timer
-        if (timeRemaining <= 0) {
-            eventboard.countDown(["00", "00", "00", "00"]);
-            clearInterval(timerInterval); // Clear interval when the event starts
-            return;
+        // 2) Content panel, inserted before the pinned footer so the footer stays put.
+        var $panel = $('<div id="' + PANEL_ID + '"></div>').html(panelHtml);
+        var $footer = $leftPanel.children("#left-panel-footer");
+        if ($footer.length) {
+            $panel.insertBefore($footer);
+        } else {
+            $leftPanel.append($panel);
         }
 
-        // Calculations for days, hours, minutes, and seconds
-        const days = Math.floor(timeRemaining / (1000 * 60 * 60 * 24));
-        const hours = Math.floor((timeRemaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-        const minutes = Math.floor((timeRemaining % (1000 * 60 * 60)) / (1000 * 60));
-        const seconds = Math.floor((timeRemaining % (1000 * 60)) / 1000);
+        // 3) Any native left-panel tab or social icon click leaves the HM tab.
+        //    KO still owns those tabs' state; we only clear our own.
+        $tabs.children(".left-tab").not("#" + TAB_ID).on("click", deactivate);
+        $("#top-bar-social .social-btn").on("click", deactivate);
 
-        // Update the observable array with formatted time components
-        eventboard.countDown([
-            toTwoDigits(days),
-            toTwoDigits(hours),
-            toTwoDigits(minutes),
-            toTwoDigits(seconds),
-        ]);
-    };
+        // 4) Cooperate with other custom tabs: close when another one opens.
+        $(document).off("extMenuOpen.hm").on("extMenuOpen.hm", function (e, id) {
+            if (id !== MENU_ID) deactivate();
+        });
 
-    // Function to toggle collapse state
-    eventboard.toggleCollapse = function() {
-        eventboard.isCollapsed(!eventboard.isCollapsed());
-        // Save collapsed state to localStorage for persistence
-        localStorage.setItem('eventboard_collapsed', eventboard.isCollapsed());
-    };
+        // 5) Open by default on every scene load.
+        activate();
+        return true;
+    }
 
-    // Initialise the eventboard
-    eventboard.initialize = function() {
-        console.log("Initialising eventboard...");
-
-        // Format the tournament start time to display in the user's local time zone
-        const options = {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            timeZoneName: 'short'
-        };
-        eventboard.localStartTime(tournamentStartTime.toLocaleString(undefined, options));
-
-        // Start the countdown interval to update every second
-        eventboard.updateCountdown();
-        timerInterval = setInterval(eventboard.updateCountdown, 1000);
-
-        // Load the collapse state from localStorage if it exists
-        const savedCollapseState = localStorage.getItem('eventboard_collapsed');
-        if (savedCollapseState !== null) {
-            eventboard.isCollapsed(savedCollapseState === 'true');
-        }
-    };
-
-    return eventboard;
+    // #left-panel-tabs may not exist yet when this script runs; poll briefly.
+    if (!build()) {
+        var tries = 0;
+        var poll = setInterval(function () {
+            if (build() || ++tries > 40) {
+                clearInterval(poll);
+            }
+        }, 50);
+    }
 })();
 
-// Function to apply Knockout bindings and load the HTML content
-(function() {
-    // Append a container div to the body
-    $("body").append("<div id='eventboard'></div>");
-
-    // Load HTML template into the container, then initialise eventboard and apply bindings
-    eventboard.loadHtmlTemplate($("#eventboard"), "coui://ui/mods/eventboard/container/container.html", function () {
-        eventboard.initialize();
-        ko.applyBindings(eventboard, document.getElementById('event-container'));
-    });
-})();
-
-// Function to open an external link when called directly from HTML
+// Opens an external link; called inline from the panel's buttons.
 function openExternalLink(url) {
     engine.call('web.launchPage', url);
 }
